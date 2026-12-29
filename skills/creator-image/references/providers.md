@@ -10,6 +10,7 @@ Local compositing (text, Ken Burns, reframe, captions, assembly) is `scripts/med
 |---|---|---|---|---|---|---|---|
 | `higgsfield` | `higgsfield` CLI | ✅ refs, 4K | ✅ Seedance 2.5, start/end frame | – | ✅ | ✅ | credits |
 | `google-api` | REST, `GEMINI_API_KEY` | ✅ Nano Banana 2.1, refs, 4K | ✅ Gemini Omni Flash | ✅ Gemini TTS | ✅ Lyria | – | per call |
+| `deftrouter` | REST, `DEFTROUTER_API_KEY` | – | ✅ Seedance 2.0, start/end or references | – | – | – | credits |
 | `openai-api` | REST, `OPENAI_API_KEY` | ✅ gpt-image-2.5, refs, **transparent** | – | ✅ (until Jan 2027) | – | – | per call |
 | `elevenlabs` | REST, `ELEVENLABS_API_KEY` | – | – | ✅ best voices | ✅ | ✅ | per call / plan |
 | `google-cloud-tts` | REST, `gcloud` OAuth (no API key) | – | – | ✅ Gemini-TTS, `ar-EG` + accent prompt | – | – | per call |
@@ -38,7 +39,7 @@ Notes that matter for routing:
 | task | `quality` (default) | `cost` |
 |---|---|---|
 | image | higgsfield → google-api → openai-api → agy → codex → gemini-browser → flow-browser | agy → codex → higgsfield → google-api → openai-api → gemini-browser → flow-browser |
-| video | higgsfield → google-api → flow-browser → gemini-browser | flow-browser → gemini-browser → higgsfield → google-api |
+| video | higgsfield → google-api → deftrouter → flow-browser → gemini-browser | flow-browser → gemini-browser → higgsfield → google-api → deftrouter |
 | speech | elevenlabs → google-api → google-cloud-tts → azure-tts → openai-api → aistudio-browser | google-api → aistudio-browser → google-cloud-tts → azure-tts → elevenlabs → openai-api |
 | speech `--lang ar*` | google-api → google-cloud-tts → azure-tts → elevenlabs → openai-api → aistudio-browser | (same) |
 | music | elevenlabs → google-api → higgsfield | google-api → elevenlabs → higgsfield |
@@ -69,10 +70,21 @@ they sit in the list.
 | image with text | Generate art without text, then `media.py text` |
 | speech/music/sfx | No local generator. Say which key would unlock it; offer a silent/captioned cut |
 
+## Seedance clips without a local provider CLI
+
+Set `DEFTROUTER_API_KEY` and explicitly select this paid route with `--provider` or add it
+to `order.video` in config. A key alone leaves the plan unchanged. For example, select `--provider deftrouter --duration 7 --ratio 1:1`
+with `video` to make a square clip. The default `seedance-2.0-fast` and optional
+`seedance-2.0-mini` support 480p and 720p. Select `--model seedance-2.0` for 1080p or 4k.
+All three produce silent 4–15 second clips here. Use text alone, `--start` with optional
+`--end`, or up to nine `--ref` images. Selected images and the prompt go to the API.
+After an interrupted order check Task Logs using the reported ID when available.
+
 ## Fallback rules
 
 | Error | Router action |
 |---|---|
+| `unconfirmed` (possibly paid order) | **stop** and check the task before submitting again |
 | `transient` (timeout, 5xx, network) | retry once, then next provider |
 | `auth` (signed out, bad key) | next provider; report the fix at the end (`connect` list in the JSON) |
 | `quota` (429, credits, usage limit) | next provider |

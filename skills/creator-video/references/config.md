@@ -58,6 +58,6 @@ No config is fine: everything auto-detects and the `quality` profile applies.
 Secrets never go in this file. Connect them with `scripts/connect.py <provider>` (see
 `connect.md`), which stores them in `~/.config/creator-skills/.env` (chmod 600). The
 scripts read real env vars first, then `./.env`, then that file. Variables: `GEMINI_API_KEY` (or
-`GOOGLE_API_KEY`), `OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `AZURE_SPEECH_KEY` +
+`GOOGLE_API_KEY`), `OPENAI_API_KEY`, `DEFTROUTER_API_KEY`, `ELEVENLABS_API_KEY`, `AZURE_SPEECH_KEY` +
 `AZURE_SPEECH_REGION`. Google Cloud TTS uses `gcloud auth application-default login`.
 Binaries can be pinned with `HIGGSFIELD_BIN`, `AGY_BIN`, `CODEX_BIN`, `GCLOUD_BIN`.
