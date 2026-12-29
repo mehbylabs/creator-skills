@@ -72,6 +72,7 @@ Install a single skill: `npx skills add mehbylabs/creator-skills --skill creator
 |---|:-:|:-:|:-:|:-:|:-:|---|
 | **Higgsfield CLI** | ✅ | ✅ Seedance · Kling · Veo | | ✅ | ✅ | Higgsfield account |
 | **Google Gemini API** | ✅ Nano Banana | ✅ Gemini Omni | ✅ incl. Arabic | ✅ Lyria | | `GEMINI_API_KEY` |
+| **Deftrouter API** (opt in via `--provider deftrouter` or `order.video`) | | ✅ Seedance 2.0 · Fast · Mini | | | | `DEFTROUTER_API_KEY` |
 | **OpenAI API** | ✅ gpt-image · transparent | | ✅ ¹ | | | `OPENAI_API_KEY` |
 | **ElevenLabs** | | | ✅ | ✅ | ✅ | `ELEVENLABS_API_KEY` |
 | **Google Cloud TTS** | | | ✅ `ar-EG` + accent prompt | | | `gcloud` login |
@@ -111,7 +112,7 @@ Default orders (you can override any of them):
 | Task | `quality` (default) | `cost` (subscriptions first) |
 |---|---|---|
 | Image | Higgsfield → Gemini API → OpenAI → agy → Codex → Gemini web → Flow | agy → Codex → Higgsfield → Gemini API → OpenAI → Gemini web → Flow |
-| Video | Higgsfield → Gemini API → Flow → Gemini web | Flow → Gemini web → Higgsfield → Gemini API |
+| Video | Higgsfield → Gemini API → Deftrouter → Flow → Gemini web | Flow → Gemini web → Higgsfield → Gemini API → Deftrouter |
 | Voice | ElevenLabs → Gemini API → Cloud TTS → Azure → OpenAI → AI Studio | Gemini API → AI Studio → Cloud TTS → Azure → ElevenLabs → OpenAI |
 | Voice, Arabic | Gemini API → Cloud TTS → Azure → ElevenLabs → OpenAI → AI Studio | same |
 

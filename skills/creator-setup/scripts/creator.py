@@ -45,7 +45,7 @@ TASKS = ("image", "video", "speech", "music", "sfx")
 # --------------------------------------------------------------------------- env files
 
 ENV_KEYS = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ELEVENLABS_API_KEY",
-            "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION", "HIGGSFIELD_BIN", "AGY_BIN", "CODEX_BIN",
+            "DEFTROUTER_API_KEY", "AZURE_SPEECH_KEY", "AZURE_SPEECH_REGION", "HIGGSFIELD_BIN", "AGY_BIN", "CODEX_BIN",
             "GCLOUD_BIN", "CREATOR_SKILLS_CONFIG")
 USER_ENV_FILE = HOME / ".config" / "creator-skills" / ".env"
 
@@ -94,6 +94,8 @@ PROVIDERS = {
         "image": {"refs": True, "transparent": False, "max": "4k"},
         "video": {"refs": True, "end_frame": True},
         "speech": {}, "music": {}}},
+    "deftrouter": {"kind": "api", "label": "Deftrouter API (key)", "tasks": {
+        "video": {"refs": True, "end_frame": True}}},
     "openai-api": {"kind": "api", "label": "OpenAI API (key)", "tasks": {
         "image": {"refs": True, "transparent": True, "max": "4k"},
         "speech": {}}},
@@ -120,14 +122,14 @@ PROVIDERS = {
 DEFAULT_ORDER = {
     "quality": {
         "image": ["higgsfield", "google-api", "openai-api", "agy", "codex", "gemini-browser", "flow-browser"],
-        "video": ["higgsfield", "google-api", "flow-browser", "gemini-browser"],
+        "video": ["higgsfield", "google-api", "deftrouter", "flow-browser", "gemini-browser"],
         "speech": ["elevenlabs", "google-api", "google-cloud-tts", "azure-tts", "openai-api", "aistudio-browser"],
         "music": ["elevenlabs", "google-api", "higgsfield"],
         "sfx": ["elevenlabs", "higgsfield"],
     },
     "cost": {
         "image": ["agy", "codex", "higgsfield", "google-api", "openai-api", "gemini-browser", "flow-browser"],
-        "video": ["flow-browser", "gemini-browser", "higgsfield", "google-api"],
+        "video": ["flow-browser", "gemini-browser", "higgsfield", "google-api", "deftrouter"],
         "speech": ["google-api", "aistudio-browser", "google-cloud-tts", "azure-tts", "elevenlabs", "openai-api"],
         "music": ["google-api", "elevenlabs", "higgsfield"],
         "sfx": ["elevenlabs", "higgsfield"],
@@ -170,6 +172,7 @@ DEFAULT_MODELS = {
     "higgsfield": {"image": "gpt_image_2_5", "video": "seedance_2_5", "music": "seed_audio", "sfx": "seed_audio"},
     "google-api": {"image": "gemini-nano-banana-2.1", "video": "gemini-omni-1.1-flash",
                    "speech": "gemini-3.8-flash-tts", "music": "lyria-3-clip-preview"},
+    "deftrouter": {"video": "seedance-2.0-fast"},
     "openai-api": {"image": "gpt-image-2.5-flare", "speech": "gpt-4o-mini-tts"},
     "elevenlabs": {"speech": "eleven_multilingual_v2", "music": "music_v1", "sfx": "eleven_text_to_sound_v2"},
 }
@@ -280,6 +283,9 @@ def detect_one(pid: str, cfg: dict) -> dict:
     elif pid == "google-api":
         out["available"] = bool(google_key())
         out["reason"] = "ok" if out["available"] else "GEMINI_API_KEY / GOOGLE_API_KEY not set"
+    elif pid == "deftrouter":
+        out["available"] = bool(os.environ.get("DEFTROUTER_API_KEY", "").strip())
+        out["reason"] = "ok" if out["available"] else "DEFTROUTER_API_KEY not set"
     elif pid == "openai-api":
         out["available"] = bool(os.environ.get("OPENAI_API_KEY"))
         out["reason"] = "ok" if out["available"] else "OPENAI_API_KEY not set"
@@ -360,6 +366,9 @@ def plan(cfg: dict, task: str, needs: set[str], size: str = "1k",
             skipped.append({"id": pid, "why": "unknown provider"}); continue
         if not status[pid]["available"]:
             skipped.append({"id": pid, "why": status[pid]["reason"]}); continue
+        # An ambient key from another tool should not enable a new paid fallback.
+        if pid == "deftrouter" and not only and pid not in (cfg.get("order", {}).get(task) or []):
+            skipped.append({"id": pid, "why": "select with --provider or configure order.video"}); continue
         caps = PROVIDERS[pid]["tasks"].get(task)
         if caps is None:
             skipped.append({"id": pid, "why": f"cannot do {task}"}); continue
@@ -383,7 +392,7 @@ def plan(cfg: dict, task: str, needs: set[str], size: str = "1k",
 # --------------------------------------------------------------------------- http + files
 
 class ProviderError(Exception):
-    """kind: auth | quota | policy | transient | unsupported | failed"""
+    """kind: auth | quota | policy | transient | unsupported | failed | unconfirmed"""
 
     def __init__(self, kind: str, msg: str):
         super().__init__(msg)
@@ -721,6 +730,69 @@ def vid_higgsfield(a, cfg):
     return higgsfield_run(a, model, args, VIDEO_EXT), model
 
 
+def vid_deftrouter(a, cfg):
+    model = model_for(cfg, "deftrouter", "video", a.model)
+    if model not in ("seedance-2.0-fast", "seedance-2.0", "seedance-2.0-mini"):
+        raise ProviderError("unsupported", "Choose seedance-2.0-fast, seedance-2.0 or seedance-2.0-mini")
+    if not 4 <= a.duration <= 15 or (model != "seedance-2.0" and a.resolution not in ("480p", "720p")):
+        raise ProviderError("unsupported", "Seedance needs 4–15s. Fast and Mini support 480p or 720p.")
+    if (a.end and not a.start) or (a.ref and a.start) or len(a.ref) > 9:
+        raise ProviderError("unsupported", "Use --start with optional --end, or up to nine --ref images")
+    body = {"model": model, "prompt": a.prompt, "seconds": a.duration, "aspect_ratio": a.ratio,
+            "resolution": a.resolution, "generate_audio": False}
+    if a.start:
+        body["first_frame"] = b64_file(a.start)[1]
+    if a.end:
+        body["last_frame"] = b64_file(a.end)[1]
+    if a.ref:
+        body["image_urls"] = [b64_file(img)[1] for img in a.ref]
+
+    deadline = time.monotonic() + a.timeout
+    task_id = ""
+
+    def request(path, data=None, raw=False):
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError()
+        req = urllib.request.Request("https://api.deftrouter.com/v1/videos" + path, data=data)
+        req.add_unredirected_header("Authorization", "Bearer " + os.environ["DEFTROUTER_API_KEY"].strip())
+        if data:
+            req.add_header("Content-Type", "application/json")
+        return _send(req, min(120, remaining), raw)
+
+    # Only a definitive rejection can fall through to another provider. A lost
+    # response may mean the order was accepted. Never retry a paid POST.
+    try:
+        result = request("", json.dumps(body).encode())
+        if not re.fullmatch(r"task_[a-zA-Z0-9]{32}", result.get("id", "")):
+            raise ValueError()
+        task_id = result["id"]
+        path = "/" + task_id
+        while True:
+            try:
+                result = request(path)
+            except ProviderError as e:
+                if e.kind != "transient":
+                    raise
+            else:
+                if result.get("status") == "completed":
+                    video = request(path + "/content", raw=True)
+                    if sniff(video) != "mp4":
+                        raise ValueError()
+                    return save_media(video, a.out), model
+                if result.get("status") not in ("queued", "in_progress"):
+                    raise ProviderError(classify_text(0, json.dumps(result.get("error"))), "Task failed")
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
+    except Exception as exc:
+        if isinstance(exc, ProviderError):
+            if exc.kind == "policy":
+                raise ProviderError("policy", "Video request refused") from None
+            if not task_id and re.match(r"HTTP (401|402|403|404|429):", str(exc)) and exc.kind in (
+                    "auth", "quota", "unsupported"):
+                raise ProviderError(exc.kind, "Deftrouter rejected the request") from None
+        raise ProviderError("unconfirmed", f"Check Deftrouter Task Logs for {task_id or 'this request'} before ordering again.") from None
+
+
 def vid_google(a, cfg):
     model = model_for(cfg, "google-api", "video", a.model)
     if a.ratio not in ("16:9", "9:16"):
@@ -936,7 +1008,7 @@ def sfx_higgsfield(a, cfg):
 ADAPTERS = {
     "image": {"higgsfield": img_higgsfield, "google-api": img_google, "openai-api": img_openai,
               "agy": img_agy, "codex": img_codex},
-    "video": {"higgsfield": vid_higgsfield, "google-api": vid_google},
+    "video": {"higgsfield": vid_higgsfield, "google-api": vid_google, "deftrouter": vid_deftrouter},
     "speech": {"elevenlabs": speech_elevenlabs, "google-api": speech_google, "openai-api": speech_openai,
                "google-cloud-tts": speech_google_cloud, "azure-tts": speech_azure},
     "music": {"elevenlabs": music_elevenlabs, "google-api": music_google, "higgsfield": music_higgsfield},
@@ -1314,6 +1386,10 @@ def run_task(task: str, a, cfg) -> int:
                 return 0
             except ProviderError as e:
                 attempts.append({"provider": pid, "ok": False, "error": e.kind, "detail": str(e)[:300]})
+                if e.kind == "unconfirmed":
+                    print(json.dumps({"status": "failed", "task": task, "provider": pid,
+                                      "detail": str(e), "attempts": attempts}, indent=2))
+                    return 1
                 if e.kind == "policy":
                     print(json.dumps({"status": "blocked", "task": task, "provider": pid, "detail": str(e)[:300],
                                       "advice": "Content was refused. Do not route to another provider to get "

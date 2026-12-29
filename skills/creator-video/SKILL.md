@@ -47,6 +47,7 @@ generation meanwhile.
 | `ok` | `python3 scripts/media.py probe <path>`; extract a frame and look at it; report path, length, provider |
 | `needs_browser` | Follow `references/browser-flow-browser.md` (or gemini) with the `request` fields; then `creator.py adopt --src <download> --out <path>` |
 | `blocked` | Content refused; revise with the user, don't route around it |
+| `failed` with `unconfirmed` in attempts | Stop and check the existing task before ordering again |
 | `failed` and no video provider at all | Use the stills fallback below and tell the user which provider would unlock real motion |
 
 ### Stills fallback (always available)

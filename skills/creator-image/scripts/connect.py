@@ -35,6 +35,10 @@ PROVIDERS = {
         "steps": ["Sign in to Google AI Studio", "Create API key (pick or create a Google Cloud project)",
                   "Free tier works for testing; enable billing on the project for higher limits"],
         "unlocks": "images (Nano Banana), video (Gemini Omni), speech (Gemini TTS incl. Arabic), music (Lyria)"},
+    "deftrouter": {
+        "type": "key", "vars": ["DEFTROUTER_API_KEY"], "get": "https://deftrouter.com/keys",
+        "steps": ["Create an API key", "Check your balance before generating a paid clip"],
+        "unlocks": "video (Seedance 2.0, Fast and Mini)"},
     "openai-api": {
         "type": "key", "vars": ["OPENAI_API_KEY"],
         "get": "https://platform.openai.com/api-keys",
@@ -96,8 +100,11 @@ def mask(v: str | None) -> str:
     return f"…{v[-4:]}" if v and len(v) > 8 else ("set" if v else "missing")
 
 
-def _get(url: str, headers: dict, method: str = "GET", data: bytes | None = None) -> tuple[int, str]:
+def _get(url: str, headers: dict, method: str = "GET", data: bytes | None = None,
+         *, bearer: str = "") -> tuple[int, str]:
     req = urllib.request.Request(url, headers=headers, method=method, data=data)
+    if bearer:
+        req.add_unredirected_header("Authorization", f"Bearer {bearer}")
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
             return r.status, ""
@@ -114,6 +121,12 @@ def verify_key(pid: str, env: dict) -> tuple[str, str]:
         if not key:
             return "missing", "GEMINI_API_KEY not set"
         code, msg = _get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=1", {"x-goog-api-key": key})
+    elif pid == "deftrouter":
+        key = env.get("DEFTROUTER_API_KEY", "").strip()
+        if not key:
+            return "missing", "DEFTROUTER_API_KEY not set"
+        code, _ = _get("https://api.deftrouter.com/v1/balance", {}, bearer=key)
+        msg = "balance check failed"
     elif pid == "openai-api":
         key = env.get("OPENAI_API_KEY")
         if not key:

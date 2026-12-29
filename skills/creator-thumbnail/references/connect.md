@@ -26,6 +26,7 @@ terminal, verified with a free API call, and stored in `~/.config/creator-skills
 | Provider | Command | What happens |
 |---|---|---|
 | Google Gemini API | `python3 …/connect.py google-api` | Opens nothing; get the key at aistudio.google.com/apikey, paste into hidden prompt, verified, saved |
+| Deftrouter | `python3 …/connect.py deftrouter` | Verifies access with a free balance check |
 | OpenAI API | `python3 …/connect.py openai-api` | Same, key from platform.openai.com/api-keys |
 | ElevenLabs | `python3 …/connect.py elevenlabs` | Same, key from elevenlabs.io → Settings → API keys |
 | Azure Speech | `python3 …/connect.py azure-tts` | Prompts key (hidden) + region (e.g. `uaenorth`) |
@@ -53,7 +54,7 @@ terminal, verified with a free API call, and stored in `~/.config/creator-skills
 4. `~/.config/creator-skills/.env`
 
 Only these variables are read from `.env` files: `GEMINI_API_KEY`, `GOOGLE_API_KEY`,
-`OPENAI_API_KEY`, `ELEVENLABS_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`,
+`OPENAI_API_KEY`, `DEFTROUTER_API_KEY`, `ELEVENLABS_API_KEY`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`,
 `HIGGSFIELD_BIN`, `AGY_BIN`, `CODEX_BIN`, `GCLOUD_BIN`, `CREATOR_SKILLS_CONFIG`.
 
 ## Troubleshooting
